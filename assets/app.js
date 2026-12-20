@@ -238,11 +238,18 @@
   }
 
   /* ---------------- PYQ vault ---------------- */
-  const SESSIONS = ["June / July 2026", "Dec 2025 / Jan 2026", "June / July 2025", "Internals", "Model Papers"];
+  // PYQ titles look like "<Session> · Solutions"; sessions are sorted newest first.
   function sessionOf(f) {
     if (/^IA-\d/.test(f.t)) return "Internals";
     if (/Model/.test(f.t)) return "Model Papers";
-    return SESSIONS.find((s) => f.t.startsWith(s)) || "Other";
+    return f.t.split(" · ")[0].trim();
+  }
+  function sessionRank(s) {
+    if (s === "Internals") return -1;
+    if (s === "Model Papers") return -2;
+    const yrs = s.match(/\d{4}/g);
+    if (!yrs) return -3;
+    return +yrs[yrs.length - 1] + (/June|July|Jun|Jul|Aug/i.test(s) ? 0.5 : 0);
   }
   function stampLabel(f) {
     if (/Solutions/.test(f.t)) return "Solutions";
@@ -254,10 +261,10 @@
   }
   function renderVault() {
     const pyqs = files.filter((f) => f.c === "pyq");
-    const cols = SESSIONS.filter((s) => pyqs.some((f) => sessionOf(f) === s));
-    if (pyqs.some((f) => sessionOf(f) === "Other")) cols.push("Other");
-    $("#vault").innerHTML = `<table><thead><tr><th>Subject</th>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
-      D.subjects.map((s) => `<tr><th>${esc(s.id)}<small>${esc(s.code)}</small></th>` + cols.map((c) => {
+    const cols = [...new Set(pyqs.map(sessionOf))].sort((a, b) => sessionRank(b) - sessionRank(a));
+    const rows = D.subjects.filter((s) => pyqs.some((f) => f.s === s.id));
+    $("#vault").innerHTML = `<table><thead><tr><th>Subject</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+      rows.map((s) => `<tr><th>${esc(s.id)}<small>${esc(s.code)}</small></th>` + cols.map((c) => {
         const cell = pyqs.filter((f) => f.s === s.id && sessionOf(f) === c);
         return `<td>${cell.length ? cell.map((f) => `<button class="stamp ${/Solutions/.test(f.t) ? "sol" : ""}" data-open="${f.i}" title="${esc(f.t)}">${I.eye}${esc(stampLabel(f))}</button>`).join("") : `<span class="none">—</span>`}</td>`;
       }).join("") + `</tr>`).join("") + `</tbody></table>`;
